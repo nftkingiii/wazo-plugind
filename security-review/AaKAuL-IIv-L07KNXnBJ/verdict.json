@@ -1,0 +1,13 @@
+{
+  "verdict": "safe",
+  "summary": "The Flask app does not use cookie/session authentication, so a cross-site browser request cannot carry the X-Auth-Token credential required by every state-changing endpoint; the CSRF attack is rejected with 401.",
+  "attack": "Build the real Flask app from wazo_plugind/http.py:new_app (real xivo AuthVerifierFlask, only wazo-auth client stubbed) and send cross-site POST /0.2/plugins (plugin install) and DELETE /0.2/plugins/<ns>/<name> requests with Origin: https://evil.example, with and without cookies, but without the X-Auth-Token header and without any CSRF token; also check that the app issues no Set-Cookie, with a control request using a valid X-Auth-Token header to prove the route is reachable and state-changing.",
+  "reasoning": "wazo_plugind/http.py:274 (new_app, Flask app creation at line 276) has no Flask-WTF CSRFProtect, which is what python:S4502 flags. However, CSRF requires the browser to attach ambient credentials (cookies/session) to the forged request. This service never uses cookies or server-side sessions (no session/cookie/CSRF code anywhere in the repository). Every state-changing resource (Plugins.post at http.py:172, PluginsItem.delete at http.py:199) extends _AuthentificatedResource (http.py:86) whose method_decorators enforce auth_verifier.verify_tenant and auth_verifier.verify_token. xivo/flask/auth_verifier.py sets the token extractor to xivo/flask/headers.py:extract_token_id_from_header, which reads only the X-Auth-Token request header (not cookies, not query string), and tenant_flask_helpers.Token.from_headers rejects requests with no token. A cross-site HTML form POST (a CORS simple request) cannot set X-Auth-Token, and cross-origin JavaScript cannot read or attach the victim's token; the CORS config (config.py:52) allows the header name but supplies no credentials. The attack test confirms all unauthenticated cross-site POST/DELETE attempts return 401 and never call plugin_service.create/delete, no Set-Cookie is emitted, and a request with a valid X-Auth-Token header succeeds (200), showing the endpoint itself works and the block is the header-token authentication model, not a broken route.",
+  "changedFiles": [],
+  "testCommand": "/home/USER/voir-work/venv/bin/python -m pytest security-review/AaKAuL-IIv-L07KNXnBJ/test_attack.py -q",
+  "testResult": "passed",
+  "openQuestions": [
+    "Confirm the Wazo gateway/front proxy in front of wazo-plugind does not convert a cookie or other ambient credential into an X-Auth-Token header for these routes.",
+    "CORS defaults to origins='*' with allow_headers ['Content-Type', 'X-Auth-Token'] (wazo_plugind/config.py:52); this does not enable CSRF, but a reviewer may still want to restrict allowed origins."
+  ]
+}
