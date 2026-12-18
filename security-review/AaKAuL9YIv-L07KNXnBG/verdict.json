@@ -1,0 +1,13 @@
+{
+  "verdict": "false_positive",
+  "summary": "integration_tests/Dockerfile is a test-only image built and run exclusively by the integration test suite, is excluded from production artifacts, and its root default cannot be reached by an attacker in a deployed system.",
+  "attack": "Confirm integration_tests/Dockerfile's final stage sets no non-root USER (so the container defaults to root), then attempt to reach that image from production deployment paths: check the production Docker build context (.dockerignore), root Dockerfile, debian/wazo-plugind.install, debian/wazo-plugind.service, and confirm the image is only consumed by the integration test Makefile/compose harness.",
+  "reasoning": "integration_tests/Dockerfile:1-11 has no USER instruction and is built FROM wazoplatform/wazo-plugind (built from the root Dockerfile:19-40, which also sets no USER), so the container indeed defaults to root. However, this Dockerfile is only built by integration_tests/Makefile:10-11 as image 'wazo-plugind-test', which is used solely by the integration test compose stack (integration_tests/assets/docker-compose.yml:8) driven by tox.ini:13-29. The production image build explicitly excludes this directory via .dockerignore:4 ('integration_tests/*'), the Debian package does not ship it (debian/wazo-plugind.install:1-2), and production runs via debian/wazo-plugind.service:6-13, which itself runs as root. The integration tests intentionally require root inside the container (e.g., helpers/base.py:248 runs dpkg-query via docker exec and integration_tests/assets/git/git-plugind_only/add_wazo_source_list-git/wazo/rules:14 runs apt-key add), mirroring the root production service. Because the flagged image is test-only code that is never deployed or reachable by an attacker, the issue is a false positive.",
+  "changedFiles": [],
+  "testCommand": "/home/USER/voir-work/venv/bin/python -m pytest security-review/AaKAuL9YIv-L07KNXnBG/test_attack.py -q",
+  "testResult": "passed",
+  "openQuestions": [
+    "The production Dockerfile (Dockerfile:19-40) and systemd unit debian/wazo-plugind.service:6-13 also run wazo-plugind as root; confirm whether that separate runtime exposure is intentional/tracked, since the daemon installs packages via apt/dpkg.",
+    "Confirm the published wazoplatform/wazo-plugind base image does not already define a non-root USER (the image could not be inspected without Docker/network access)."
+  ]
+}
