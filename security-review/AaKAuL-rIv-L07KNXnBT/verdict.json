@@ -1,0 +1,16 @@
+{
+  "verdict": "fix",
+  "summary": "The Dockerfile installed appdirs without a version pin, letting a malicious release be pulled on a fresh build; pinning appdirs==1.4.4 blocks that supply-chain substitution.",
+  "attack": "Parse the project's Dockerfile pip install commands and model pip resolution: an unpinned `pip install appdirs` accepts an attacker-published version 9999.0.0, so the test fails while the command is unpinned and passes once it is pinned to an exact version.",
+  "reasoning": "Dockerfile:17 contained `RUN pip install appdirs` with no version constraint, matching docker:S8544 (CWE-494/CWE-829): every fresh image build resolves the latest version from the package index, so an attacker publishing a malicious appdirs release within that unbounded range gets code execution in the build container. The test reproduced the attack against the unchanged Dockerfile (failed at Dockerfile:17 with requirement 'appdirs') and passed after changing Dockerfile:17 to `RUN pip install appdirs==1.4.4`.",
+  "changedFiles": [
+    "Dockerfile"
+  ],
+  "testCommand": "/home/USER/voir-work/venv/bin/python -m pytest security-review/AaKAuL-rIv-L07KNXnBT/test_attack.py -q",
+  "testResult": "passed",
+  "openQuestions": [
+    "Dockerfile:13 runs `pip install -r requirements.txt` without --require-hashes, and requirements.txt contains unpinned GitHub archive/master.zip entries plus exact-pinned packages without hashes; a human should confirm whether those are tracked under separate SonarQube issues or should be locked with hashes.",
+    "Dockerfile:16 runs `pip install pyparsing` unpinned, the same pattern as the flagged line.",
+    "appdirs is pinned to 1.4.4 (its final upstream release); consider whether it is still needed or can be replaced with a maintained alternative."
+  ]
+}
