@@ -6,7 +6,7 @@ RUN python -m venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
 
 RUN apt-get -q update
-RUN apt-get -yq install gcc
+RUN apt-get -yq --no-install-recommends install gcc
 
 COPY . /usr/src/wazo-plugind
 WORKDIR /usr/src/wazo-plugind
@@ -24,7 +24,7 @@ COPY ./templates /usr/lib/wazo-plugind/templates
 
 RUN true \
     && apt-get -q update \
-    && apt-get -yq install apt-utils fakeroot gdebi-core git wget gnupg \
+    && apt-get -yq --no-install-recommends install apt-utils ca-certificates fakeroot gdebi-core git wget gnupg \
     && adduser --quiet --system --group --home /var/lib/wazo-plugind wazo-plugind \
     && mkdir -p /etc/wazo-plugind/conf.d \
     && install -m 755 -d -o wazo-plugind -g wazo-plugind /var/lib/wazo-plugind/rules \

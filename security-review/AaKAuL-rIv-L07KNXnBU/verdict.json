@@ -1,0 +1,15 @@
+{
+  "verdict": "fix",
+  "summary": "The Dockerfile ran apt-get install without --no-install-recommends on both build stages, automatically pulling in recommended packages; the fix adds --no-install-recommends and installs ca-certificates explicitly to preserve HTTPS behavior.",
+  "attack": "The test parses Dockerfile RUN instructions (joining backslash-continued lines) and extracts every apt/apt-get/aptitude install invocation, failing if any installs without --no-install-recommends (or --without-recommends), which is the condition under which recommended packages are silently installed into the image.",
+  "reasoning": "Dockerfile:9 (`apt-get -yq install gcc`) and Dockerfile:27 (`apt-get -yq install apt-utils fakeroot gdebi-core git wget gnupg`) both lacked --no-install-recommends, so the attack test failed against the original code by detecting both auto-installing invocations. The image build is not attacker-reachable at runtime, but the rule targets build-time dependency minimization and expanded attack surface; adding the flag is the rule's prescribed fix. Because git and wget previously brought in ca-certificates only as a recommended package, ca-certificates was added explicitly so HTTPS git clones and downloads (e.g. wazo_plugind/download.py:32) keep working. After the change the attack test passes and all 109 existing wazo_plugind unit tests pass.",
+  "changedFiles": [
+    "Dockerfile"
+  ],
+  "testCommand": "/home/USER/voir-work/venv/bin/python -m pytest security-review/AaKAuL-rIv-L07KNXnBU/test_attack.py -q",
+  "testResult": "passed",
+  "openQuestions": [
+    "Confirm the resulting Docker image still builds and that no other package previously installed as a recommendation (for example less or patch from git) is relied on at runtime.",
+    "A human should verify whether explicitly adding ca-certificates is acceptable, since it was previously present only transitively through recommends from git/wget."
+  ]
+}
