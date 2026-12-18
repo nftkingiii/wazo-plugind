@@ -8,4 +8,4 @@ RUN echo "[safe]\ndirectory = *" > /etc/gitconfig
 
 ENV PYTHONDONTWRITEBYTECODE='true'
 
-RUN python3 -m pip install -e .
+RUN python3 -m pip install --only-binary :all: -e .
