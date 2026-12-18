@@ -1,0 +1,13 @@
+{
+  "verdict": "false_positive",
+  "summary": "The flagged /tmp path is a hardcoded 'rm -rf /tmp/results' cleanup in integration-test teardown code that is never shipped or reachable by an attacker, and it neither creates temp files nor reads TMPDIR/TEMP/TMP.",
+  "attack": "The test tries to (1) reach the flagged helper from production code, (2) steer the /tmp path via TMPDIR/TEMP/TMP environment variables before tearDown runs, (3) confirm the module opens/creates no /tmp files or env-var paths, and (4) pre-plant /tmp/results as a symlink to a victim directory and run the same 'rm -rf' to see if victim data is deleted.",
+  "reasoning": "integration_tests/suite/helpers/base.py:132-133 is BaseIntegrationTest.tearDown, which runs self.docker_exec(['rm', '-rf', '/tmp/results'], service_name='plugind') inside the plugind test container. This module lives under integration_tests/ (which has no __init__.py, so setup.py find_packages() does not ship it) and no file in wazo_plugind/, bin/ or setup.py references it (test 1 passes), making it test-only code. The command is a fixed literal list with no env-var read or interpolation; setting TMPDIR/TEMP/TMP to an attacker path leaves the recorded docker_exec arguments unchanged (test 2 passes). AST inspection shows no open/TemporaryFile/NamedTemporaryFile/mkstemp/mkdtemp calls and no TMPDIR/TEMP/TMP references in the module; the only /tmp literal is line 133 (test 3 passes). Finally, the command is deletion-only, not temp-file creation, and 'rm -rf' removes an attacker-planted symlink rather than following it, so the victim file survives (test 4 passes). The S5443 race-condition/tampering pattern is therefore not reachable in this project's real context.",
+  "changedFiles": [],
+  "testCommand": "/home/USER/voir-work/venv/bin/python -m pytest security-review/AaKAuL78Iv-L07KNXnBE/test_attack.py -q",
+  "testResult": "passed",
+  "openQuestions": [
+    "Confirm the integration-test asset scripts that write /tmp/results (e.g. integration_tests/assets/git/*/wazo/rules) run only inside throwaway docker containers and never on a shared host, since that is where the predictable /tmp path is actually written.",
+    "Confirm the test container for plugind runs as root with no untrusted co-tenant process that could rely on /tmp/results between tests (tearDown deletes it each test)."
+  ]
+}
