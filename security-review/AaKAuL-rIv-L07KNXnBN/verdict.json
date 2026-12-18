@@ -1,0 +1,13 @@
+{
+  "verdict": "false_positive",
+  "summary": "The flagged apt-get install runs only during the throwaway compile-image Docker build stage and no runtime code path can reach or trigger it.",
+  "attack": "The test models an attacker trying to reach the flagged apt-get install at runtime: it verifies Dockerfile:9 is confined to the discarded compile-image stage, that no runtime module in wazo_plugind invokes apt-get install or references the Dockerfile, and that driving RootWorker's _CommandExecutor with attacker-controlled install/uninstall input only dispatches gdebi/apt-get update/apt-get remove, never apt-get install.",
+  "reasoning": "Dockerfile:9 is `RUN apt-get -yq install gcc` inside the `compile-image` stage (Dockerfile:1-18). That stage is discarded except for /opt/venv, which is copied into the runtime `build-image` stage (Dockerfile:19-20); the final stage copies only /opt/venv, ./etc/wazo-plugind and ./templates (Dockerfile:21-23), so the flagged instruction executes only at image build time and the Dockerfile is not present in the running container. At runtime, wazo_plugind/root_worker.py:98-111 only runs `apt-get update --quiet`, `gdebi --quiet --non-interactive <deb>`, and `apt-get remove --yes <package>`, and wazo_plugind/tasks.py:247-253 calls only apt_get_update; grep confirms no `apt-get install` invocation anywhere under wazo_plugind/ or bin/. The rule is a build-time image-hygiene code smell (CWE-1104/CWE-1395, severity LOW), not an attacker-reachable vulnerability: an attacker cannot influence the Dockerfile build instruction through requests to the service. The test passes against unchanged code, confirming the runtime attack path is blocked/unreachable.",
+  "changedFiles": [],
+  "testCommand": "/home/USER/voir-work/venv/bin/python -m pytest security-review/AaKAuL-rIv-L07KNXnBN/test_attack.py -q",
+  "testResult": "passed",
+  "openQuestions": [
+    "The same rule also fires on the runtime stage at Dockerfile:26 (`apt-get -yq install apt-utils fakeroot gdebi-core git wget gnupg` lacks --no-install-recommends), which affects the shipped image's package set; a human may want to add --no-install-recommends there for image hygiene even though it is not attacker-reachable.",
+    "Confirm whether the project intentionally relies on recommended packages pulled in by gcc (build stage) or gdebi/apt-utils/git (runtime stage) before adding --no-install-recommends."
+  ]
+}
