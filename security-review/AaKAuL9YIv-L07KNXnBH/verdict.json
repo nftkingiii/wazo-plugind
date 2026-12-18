@@ -1,0 +1,15 @@
+{
+  "verdict": "fix",
+  "summary": "integration_tests/Dockerfile ran `python3 -m pip install -e .` without `--only-binary :all:`, so pip's isolated build could execute the build script of a hostile sdist resolved from the package index; adding `--only-binary :all:` blocks it.",
+  "attack": "The test parses integration_tests/Dockerfile line 11, copies the project into a temp directory, creates an isolated venv and a hostile offline package index containing only a malicious `setuptools` sdist whose in-tree PEP 517 backend runs its bundled setup.py to write a marker file, then runs the Dockerfile's exact pip arguments (`-e .`) with PIP_NO_INDEX/PIP_FIND_LINKS pointed at that index; it passes only if the marker is never created.",
+  "reasoning": "Against the unchanged Dockerfile, pip's build isolation for `pip install -e .` (integration_tests/Dockerfile:11) resolved the hostile sdist for its setuptools build dependency and executed the sdist's build backend/setup.py (marker created, test failed), matching docker:S8541's setup-script execution threat. With `--only-binary :all:` prepended to the command, pip refused the sdist (`Could not find a version that satisfies the requirement setuptools>=40.8.0 (from versions: none)`) and never ran the build script, so the attack test now passes. The local editable project itself is still accepted under `--only-binary :all:` (pip proceeds to prepare the editable requirement), so the fix preserves the Dockerfile's behaviour. Existing unit tests (109) still pass.",
+  "changedFiles": [
+    "integration_tests/Dockerfile"
+  ],
+  "testCommand": "/home/USER/voir-work/venv/bin/python -m pytest security-review/AaKAuL9YIv-L07KNXnBH/test_attack.py -q",
+  "testResult": "passed",
+  "openQuestions": [
+    "Verify the integration-test image still builds in a networked Docker environment where setuptools/wheel wheels are available from the configured index under --only-binary :all:.",
+    "The root Dockerfile line 13 (`RUN pip install -r requirements.txt`, whose requirements include GitHub source archives) and line 14 (`RUN python setup.py install`) appear to have the same supply-chain exposure and may warrant separate review."
+  ]
+}
