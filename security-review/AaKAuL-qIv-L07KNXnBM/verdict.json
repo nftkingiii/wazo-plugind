@@ -1,0 +1,12 @@
+{
+  "verdict": "false_positive",
+  "summary": "The flagged http://wazo.community string is a static setuptools package-metadata URL in setup.py:12, never used as a network target by any runtime code.",
+  "attack": "The test parses setup.py to confirm the flagged string is only the setup(url=...) metadata keyword, scans every non-test module under wazo_plugind/ for any reference to that URL or any import of setup.py, and checks setup.py contains no HTTP client code that could fetch it.",
+  "reasoning": "setup.py:12 passes url='http://wazo.community' to setuptools.setup(); setuptools only writes this into package metadata (METADATA/url) at build/install time. Grep across the repository shows the exact URL appears only at setup.py:12 and README.md:5 (documentation link); no runtime module in wazo_plugind/ references it (config.py:39 uses a different host apps.wazo.community for the plugin market). Nothing imports setup.py or reads its url metadata, and setup.py contains no HTTP client calls. Therefore an attacker cannot reach any cleartext HTTP connection through this string, and the test verifying this passes against unchanged code.",
+  "changedFiles": [],
+  "testCommand": "/home/USER/voir-work/venv/bin/python -m pytest security-review/AaKAuL-qIv-L07KNXnBM/test_attack.py -q",
+  "testResult": "passed",
+  "openQuestions": [
+    "A human reviewer may optionally change setup.py:12 to https://wazo.community for consistency and to silence the rule, even though it is not exploitable at runtime."
+  ]
+}
