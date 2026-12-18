@@ -1,0 +1,14 @@
+{
+  "verdict": "safe",
+  "summary": "The flagged editable install resolves no external dependencies because the project declares none and the pip command passes no requirements file, so an attacker has no version range to substitute into.",
+  "attack": "The test parses integration_tests/Dockerfile's pip install command, executes setup.py with a stubbed setuptools.setup plus pyproject.toml metadata to collect every dependency pip would resolve for the local editable install, and simulates an attacker publishing malicious version 9999.0.0 of every dependency name, checking whether any unpinned specifier or unhashed requirement file would accept it.",
+  "reasoning": "integration_tests/Dockerfile:11 runs 'python3 -m pip install -e .' with no -r/--requirement file and no external package names; the only install target is the local repository path '.'. The project's own metadata declares no external dependencies: setup.py:7-17 passes only name/version/author/url/packages/scripts/package_data/include_package_data/zip_safe to setup() (no install_requires, setup_requires, tests_require, extras_require, or dependency_links), and pyproject.toml has no [project] dependencies and no [build-system] requires. Therefore the dependency resolver invoked at Dockerfile:11 has no declared dependency range from a package index that an attacker could substitute with a malicious version; the attack test confirms zero resolvable requirements and passes. The image is also test-only: integration_tests/Makefile:11 builds 'wazo-plugind-test' from integration_tests/Dockerfile and integration_tests/assets/docker-compose.yml:8 uses it solely for the integration-test plugind service, while the production image is built from the root Dockerfile.",
+  "changedFiles": [],
+  "testCommand": "/home/USER/voir-work/venv/bin/python -m pytest security-review/AaKAuL9YIv-L07KNXnBI/test_attack.py -q",
+  "testResult": "passed",
+  "openQuestions": [
+    "Root Dockerfile:13 ('pip install -r requirements.txt') installs unpinned GitHub master.zip archives from requirements.txt:1-6 and unpinned pyparsing/appdirs at Dockerfile:16-17; this is a separate production-image supply-chain exposure outside this issue.",
+    "integration_tests/test-requirements.txt:1-9 contains unpinned dependencies and GitHub master.zip archives installed by tox (tox.ini:15), also outside the flagged line.",
+    "Depending on the pip version in the wazoplatform/wazo-plugind base image, pip may use build isolation for the editable install and fetch setuptools from the index without a pin; this is pip build tooling rather than a project-declared dependency, but a reviewer may want to confirm or add --no-deps/--no-build-isolation."
+  ]
+}
