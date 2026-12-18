@@ -13,7 +13,7 @@ WORKDIR /usr/src/wazo-plugind
 RUN pip install -r requirements.txt
 RUN python setup.py install
 
-RUN pip install pyparsing
+RUN pip install --only-binary :all: pyparsing
 RUN pip install appdirs
 
 FROM python:3.11-slim-bookworm AS build-image

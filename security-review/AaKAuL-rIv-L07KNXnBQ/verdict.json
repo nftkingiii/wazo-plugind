@@ -1,0 +1,16 @@
+{
+  "verdict": "fix",
+  "summary": "The Dockerfile installed pyparsing with pip without --only-binary :all:, allowing a compromised source distribution's setup.py to execute during the image build; adding --only-binary :all: blocks it.",
+  "attack": "The test parses the Dockerfile's RUN pip install pyparsing command, builds a fake malicious pyparsing sdist whose setup.py writes a marker file, and when the command permits source distributions (no --only-binary :all:) extracts it and runs setup.py egg_info as pip does during metadata preparation; the attack succeeds if the marker is written.",
+  "reasoning": "Dockerfile:16 ran `RUN pip install pyparsing` with no --only-binary :all:, so pip can select an sdist for pyparsing and execute its setup.py (arbitrary code) at build time as a supply-chain attacker controlling the package. The attack test failed against the unchanged Dockerfile with 'Attack succeeded' because the fake sdist's setup.py executed. Dockerfile:16 was changed to `RUN pip install --only-binary :all: pyparsing`; pip now refuses source distributions for pyparsing, so the test no longer executes setup.py and passes.",
+  "changedFiles": [
+    "Dockerfile"
+  ],
+  "testCommand": "/home/USER/voir-work/venv/bin/python -m pytest security-review/AaKAuL-rIv-L07KNXnBQ/test_attack.py -q",
+  "testResult": "passed",
+  "openQuestions": [
+    "Dockerfile:13 (`pip install -r requirements.txt`) and Dockerfile:17 (`pip install appdirs`) have the same pattern and may be reported separately; requirements.txt:1-6 also installs GitHub archive URLs that are source-only and cannot use --only-binary :all: without a wheel, so those need a human supply-chain review.",
+    "Dockerfile:14 (`python setup.py install`) installs this repository's own code and is not third-party, but a reviewer may want to confirm it is trusted.",
+    "The test environment's venv has no pip module, so the test reproduces pip's sdist acceptance decision and executes the sdist's setup.py egg_info directly rather than invoking pip itself; a reviewer with pip available can confirm the same behavior in a real Docker build."
+  ]
+}
