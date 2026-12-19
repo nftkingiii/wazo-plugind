@@ -1,0 +1,15 @@
+{
+  "verdict": "fix",
+  "summary": "integration_tests/Dockerfile recursively copied the entire repository build context, so sensitive files left in the checkout could be baked into the test image.",
+  "attack": "The test parses integration_tests/Dockerfile and the root .dockerignore, models Docker build-context filtering and COPY source matching, and checks whether sensitive paths such as .env, id_rsa, .aws/credentials, local-secrets/token.json, security-review/AaKAuL9YIv-L07KNXnBF/test_attack.py and .git would be copied into the image.",
+  "reasoning": "integration_tests/Makefile:11 builds integration_tests/Dockerfile with the repository root as build context (docker build --no-cache -t wazo-plugind-test -f Dockerfile ..). integration_tests/Dockerfile:3 used COPY . /usr/src/wazo-plugind, and the root .dockerignore only excludes .tox/*, .git/*, .mypy_cache, integration_tests/* and debian/*, leaving credentials, private keys, untracked files and review artifacts eligible for inclusion. The attack test failed before the fix, listing all simulated sensitive paths as copied, and passes after replacing the recursive copy with explicit COPY instructions for setup.py, setup.cfg, pyproject.toml, bin and wazo_plugind. The existing unit suite (109 tests) also passes.",
+  "changedFiles": [
+    "integration_tests/Dockerfile"
+  ],
+  "testCommand": "/home/USER/voir-work/venv/bin/python -m pytest security-review/AaKAuL9YIv-L07KNXnBF/test_attack.py -q",
+  "testResult": "passed",
+  "openQuestions": [
+    "Run a real docker build of integration_tests/Dockerfile and the integration test suite to confirm the explicit COPY set (setup.py, setup.cfg, pyproject.toml, bin, wazo_plugind) is sufficient; Docker was not available in this offline run.",
+    "Consider whether the root .dockerignore should also exclude common local secret files and the worktree .git pointer file for other builds that use the repository root as context."
+  ]
+}
